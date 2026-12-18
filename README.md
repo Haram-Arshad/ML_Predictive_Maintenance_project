@@ -13,7 +13,7 @@
   <img alt="Platform" src="https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white">
   <img alt="License" src="https://img.shields.io/badge/License-MIT-blue">
 </p>
-![Pump Anomaly Monitor](flutter_app/assets/icon/app_icon.png)
+
 
 > **Note:** This project uses simulated live data. A Python script replays
 > sensor readings from a public 2018 benchmark dataset.
@@ -37,16 +37,9 @@ flowchart LR
 
 ## Screenshots
 
-| Live · normal | Live · stale | Live · alarm | Insights · Score | Insights · Drift | Alerts |
-|:--:|:--:|:--:|:--:|:--:|:--:|
-| <img src="docs/screenshots/live-normal.jpeg" width="170" alt="Live screen, normal state"> |
-| <img src="docs/screenshots/live-stale.jpeg" width="170" alt="Live screen, stale state"> |
-| <img src="docs/screenshots/live-alarm.jpeg" width="170" alt="Live screen, alarm state"> |
-| <img src="docs/screenshots/insights-score.jpeg" width="170" alt="Insights, score chart"> |
-| <img src="docs/screenshots/insights-drift.jpeg" width="170" alt="Insights, drift view"> |
-| <img src="docs/screenshots/alerts.jpeg" width="170" alt="Alerts screen"> |
-
-**Full documentation (PDF, with all screen states):** [Pump_Anomaly_Monitor_Documentation.pdf](docs/Pump_Anomaly_Monitor_Documentation.pdf)
+| Live · normal | Live · alarm | Insights · Score | Insights · Drift | Alerts |
+|:--:|:--:|:--:|:--:|:--:|
+| <img src="docs/screenshots/live-normal.jpeg" width="170" alt="Live screen, normal state"> | <img src="docs/screenshots/live-alarm.jpeg" width="170" alt="Live screen, alarm state"> | <img src="docs/screenshots/insights-score.jpeg" width="170" alt="Insights, score chart"> | <img src="docs/screenshots/insights-drift.jpeg" width="170" alt="Insights, drift view"> | <img src="docs/screenshots/alerts.jpeg" width="170" alt="Alerts screen"> |
 
 **Demo video:** coming soon
 
