@@ -1,0 +1,29 @@
+erDiagram
+    PUMP ||--o{ READING : "history (subcollection)"
+    PUMP ||--o{ ALERT : "raises"
+    PUMP {
+        string status
+        number score
+        number threshold
+        timestamp dataTime
+        array topSensors
+        number replayRow
+        map drift
+        timestamp updatedAt
+    }
+    READING {
+        timestamp dataTime
+        number score
+        string status
+        boolean isAlarm
+        timestamp writtenAt
+    }
+    ALERT {
+        string pumpId
+        timestamp startedAt
+        timestamp endedAt
+        number peakScore
+        boolean acknowledged
+        boolean interrupted
+        timestamp createdAt
+    }

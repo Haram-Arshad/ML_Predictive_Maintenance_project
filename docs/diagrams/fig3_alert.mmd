@@ -1,0 +1,9 @@
+stateDiagram-v2
+    direction LR
+    [*] --> Open: status becomes alarm
+    Open --> Open: clearly higher peak<br/>(more than 5 percent)
+    Open --> Closed: 3 calm windows<br/>(endedAt is set)
+    Open --> Interrupted: replay stopped<br/>(interrupted = true)
+    Interrupted --> Open: same event replayed<br/>(alert is reused)
+    Closed --> [*]
+    Interrupted --> [*]

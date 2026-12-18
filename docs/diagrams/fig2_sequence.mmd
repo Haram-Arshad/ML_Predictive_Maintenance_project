@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant B as bridge.py
+    participant M as LSTM autoencoder
+    participant F as Cloud Firestore
+    participant A as Flutter app
+    loop every scored window (every 3 readings)
+        B->>M: scaled window (30 readings x 51 sensors)
+        M-->>B: reconstruction
+        B->>B: score, top 3 sensors, status (3 of last 5), drift
+        B->>F: set pumps/pump-1 (merge)
+        B->>F: add pumps/pump-1/readings
+        opt status is alarm and no alert is open
+            B->>F: open alert (reuse the alert of the same event)
+        end
+    end
+    F-->>A: snapshot of pumps/pump-1
+    A->>A: stale check (older than 20 s?) and UI update
+    A->>F: update alerts/id.acknowledged (on tap)

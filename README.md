@@ -1,133 +1,220 @@
-# Industrial Pump Anomaly Detection
+<h1 align="center">Pump Anomaly Monitor</h1>
 
-Unsupervised anomaly detection for an industrial water pump using an LSTM autoencoder, with an evaluation designed for a dataset that has very few fault events and a drifting "normal" behaviour.
+<p align="center">
+  Unsupervised anomaly detection for an industrial water pump (LSTM autoencoder),<br>
+  with a real-time Flutter + Firebase monitoring dashboard.
+</p>
 
-> **Status:** model development and evaluation are complete (see `notebooks/`). A Flutter + Firebase monitoring app that serves the model is in progress (see [Roadmap](#roadmap)).
+<p align="center">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white">
+  <img alt="TensorFlow" src="https://img.shields.io/badge/TensorFlow-FF6F00?logo=tensorflow&logoColor=white">
+  <img alt="Flutter" src="https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white">
+  <img alt="Firebase" src="https://img.shields.io/badge/Cloud%20Firestore-FFCA28?logo=firebase&logoColor=black">
+  <img alt="Platform" src="https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white">
+  <img alt="License" src="https://img.shields.io/badge/License-MIT-blue">
+</p>
+v![alt text](image-1.png)
+> [!IMPORTANT]
+> **This is a simulation.** A Python script replays a public benchmark dataset (sensor readings from 2018) as if it were live. **No physical pump is connected.** Connecting real equipment would need a separate sensor-to-cloud data path, which is not part of this project.
 
-## Why this project is different from a basic autoencoder demo
+## Overview
 
-An autoencoder trained on normal data is easy to build, but its results are easy to misjudge. The first version of this project reported a precision of only **0.08** (it flagged almost every window as abnormal) because of data leakage, a narrow training period and an uncalibrated threshold. This repository therefore focuses on **measuring the model honestly**:
+The project has two parts that work together:
 
-| Problem found | What was done |
+1. **A model that is measured honestly.** An LSTM autoencoder learns what a *normal* pump looks like and flags windows it cannot reconstruct. The first version of the project reported a precision of only 0.08 because of data leakage and an uncalibrated threshold, so the evaluation was rebuilt around block splits, cross-validation, bootstrap intervals, forward chaining and six comparison methods. See [`docs/MODEL.md`](docs/MODEL.md).
+2. **A live monitoring system around it.** A Python *bridge* replays the data, scores every window with the model and writes the results to **Cloud Firestore**. A **Flutter app** listens to Firestore in real time and shows the pump status, score history, drift and alerts.
+
+```mermaid
+flowchart LR
+    CSV[("sensor.csv<br/>220,320 readings<br/>51 sensors")] --> BR["bridge.py<br/>window → LSTM autoencoder<br/>→ score, status, drift"]
+    BR -->|Firebase Admin SDK| FS[("Cloud Firestore")]
+    FS -->|real-time streams| APP["Flutter app 'Pump'"]
+    APP -.->|acknowledge alert| FS
+```
+
+## Screenshots
+
+| Live · normal | Live · alarm | Insights · Score | Insights · Drift | Alerts |
+|:--:|:--:|:--:|:--:|:--:|
+| <img src="docs/screenshots/live-normal.jpeg" width="170" alt="Live screen, normal state"> | <img src="docs/screenshots/live-alarm.jpeg" width="170" alt="Live screen, alarm state"> | <img src="docs/screenshots/insights-score.jpeg" width="170" alt="Insights, score chart"> | <img src="docs/screenshots/insights-drift.jpeg" width="170" alt="Insights, drift view"> | <img src="docs/screenshots/alerts.jpeg" width="170" alt="Alerts screen"> |
+
+**Full documentation (PDF, with all screen states):** [Pump_Anomaly_Monitor_Documentation.pdf](docs/Pump_Anomaly_Monitor_Documentation.pdf)
+
+**Demo video:** coming soon
+
+## Features
+
+### Model and bridge
+- LSTM autoencoder trained on **normal windows only** (window of 30 readings, stride 3).
+- **Label-free threshold** (99th percentile of normal validation errors), so no fault labels are needed to deploy it.
+- **Alarm persistence rule:** `alarm` needs 3 of the last 5 windows above the threshold, which reduces single-window false alarms.
+- **Explanations:** the three sensors with the largest reconstruction error for every window.
+- **Drift monitor:** compares recent normal readings with the training reference, per sensor, in standard deviations.
+- **Alert lifecycle:** opens on alarm, tracks the peak, closes after calm windows, flags *interrupted* alerts, and reuses the same alert when the same data is replayed (no duplicates).
+
+### Mobile app (Android)
+- **Live:** animated pump character whose mood follows the status, current error versus limit, top unusual sensors, shortcut to open alerts.
+- **Stale-data awareness:** if the pump document is older than 20 seconds the app says **"No live data"** and shows the last known status instead of pretending the pump is live.
+- **Insights:** *Score* (last 30/60/100 readings against the limit, with summary) and *Drift* (ring that shows the most drifted sensor, levels Stable / Watch / Drifting).
+- **Alerts:** identical alerts grouped, states *Open / Interrupted / Closed*, filters, acknowledge one or all, and a detail page with the score chart around the alert.
+- **System:** a live view of the pipeline (sensor data → bridge → Firestore → app) and which screen reads which data.
+- Light and dark themes (remembered), animated splash, glass navigation bar, skeleton loaders, vibration when an alarm starts, accessibility labels and contrast-checked text colours.
+
+## The model in brief
+
+| | |
 |---|---|
-| Scaler and threshold used information from the test period (leakage) | Block-based split; scaler fitted on normal training rows only |
-| Only a handful of fault events, so one test set is a matter of luck | 5-fold block cross-validation (every event tested once) and bootstrap confidence intervals |
-| Thresholds tuned on fault labels do not transfer and cannot be used in deployment | A **label-free threshold** (99th percentile of normal validation errors), reported next to the tuned one |
-| Training runs differ from each other | Ensemble of 3 seeds, mean and standard deviation over runs |
-| Random split ignores time | **Forward-chaining** evaluation (train on the past, test on later periods) |
-| Normal behaviour may drift | Model-free **drift diagnosis** per sensor and several drift-oriented model variants |
-| Only one comparison method | Six comparison methods (Isolation Forest, PCA, One-Class SVM, dense and GRU autoencoders, a hybrid) |
+| Data | 220,320 readings, 51 sensors, `NORMAL` 205,836 · `RECOVERING` 14,477 · `BROKEN` 7 (about 6.6% abnormal) |
+| Model | LSTM 128 → 64 → RepeatVector → LSTM 64 → 128 → Dense, trained on normal windows only |
+| Score | mean absolute reconstruction error per window |
+| Threshold | label-free: 99th percentile of normal validation errors (deployed value `0.05985`) |
+| Evaluation | block split, 5-fold block cross-validation, bootstrap intervals, forward chaining, 6 comparison methods |
 
-## Key findings
+**Key findings** (details and all tables in [`docs/MODEL.md`](docs/MODEL.md)):
 
-1. **The LSTM ranks abnormal windows well** (AUC about 0.98 on the primary test set, 0.987 in cross-validation), but **simpler methods match it**: One-Class SVM, a GRU autoencoder, PCA and an LSTM + Isolation Forest hybrid are statistically indistinguishable from the LSTM ensemble on the primary test set. Only the plain Isolation Forest was clearly worse there (paired bootstrap).
-2. **Threshold choice matters more than the model.** In cross-validation the F1-score varies strongly between folds (standard deviation about 0.2 to 0.3) while the AUC stays near 0.99: the ranking is reliable, the decision threshold is not. The label-free threshold performs about as well as the tuned one on the primary test set (F1 0.78 vs 0.79) and usually better in forward chaining, and it needs no fault labels.
-3. **Normal behaviour of this pump drifts.** One sensor (`sensor_50`) moves by roughly 18 training standard deviations in the second half of the data. A model with a min-max scaler fitted on the past reconstructs *normal* later data about 7 to 8 times worse than normal training data, and its AUC drops in a later period (0.977 in the first forward-chaining step, 0.775 in the second).
-4. **No drift remedy won clearly.** A robust scaler restored the AUC in the second step (0.982) but lowered recall at a fixed false-alarm rate in the first; first differences and an adaptive threshold failed. Over both steps the plain **Isolation Forest was the most robust** (AUC 0.990, F1 0.61), and the LSTM + Isolation Forest hybrid came second.
-5. **Where the LSTM leads:** it alarms on more of the windows containing a `BROKEN` reading than the Isolation Forest (42 of 70 vs 24 of 70 across all cross-validation folds, label-free threshold), and its per-sensor reconstruction error provides an explanation of *which* sensors behave unusually. Note that the dataset contains only 7 `BROKEN` readings.
+1. The LSTM **ranks abnormal windows well** (AUC about 0.98), but **other methods match it** (One-Class SVM, a GRU autoencoder, PCA, an LSTM + Isolation Forest hybrid).
+2. **Threshold choice matters more than the model:** AUC stays near 0.99 across folds while F1 varies a lot. The label-free threshold performs about as well as the tuned one.
+3. **Normal behaviour drifts** (one sensor moves by roughly 18 training standard deviations), which is why the app includes a drift monitor.
+4. **Where the LSTM leads:** it alarms on more of the windows that contain a `BROKEN` reading than the Isolation Forest (42 of 70 vs 24 of 70 across all cross-validation folds), and its per-sensor error explains *which* sensors look unusual.
 
-## Dataset
-
-`sensor.csv`: 220,320 readings from 51 sensors with a `machine_status` column (NORMAL 205,836; RECOVERING 14,477; BROKEN 7). About 6.6% of the readings are abnormal and they are clustered in a few periods. The data is a public benchmark and **not** from a live deployment. Source: *add link here*. The file is not included in this repository (it is large).
-
-## Approach
-
-1. Clean the data, label `NORMAL` as 0 and everything else as abnormal (1).
-2. Cut the series into windows of 30 consecutive readings (stride 3). A window is abnormal if any of its rows is abnormal.
-3. Train an LSTM autoencoder (LSTM 128 -> 64 -> RepeatVector -> LSTM 64 -> 128 -> Dense) on **normal windows only**.
-4. Score every window with its reconstruction error (mean absolute error). A window above the threshold raises an alarm.
-5. Threshold used for deployment: the 99th percentile of the errors of normal validation windows (**label-free**).
-
-## Evaluation design
-
-- **Block split:** the data is cut into blocks of 3,000 rows and every block belongs to exactly one of train, validation or test, so overlapping windows of one event never appear in two sets.
-- **Block cross-validation (5 folds):** every block, and therefore every fault event, is tested once.
-- **Forward chaining:** training on the blocks before a cutoff; validation and test on the following periods.
-- **Metrics:** AUC, average precision (AP), recall at a fixed 1% false-alarm rate, precision, recall, F1 (tuned and label-free threshold), plus event-level detection rate and false-alarm episodes. Precision and F1 depend strongly on the share of abnormal windows in a test set, which is why threshold-free metrics are reported as well.
-
-## Results
-
-### Primary test set (18 test blocks, 6 of them with abnormal data)
+Primary test set snapshot:
 
 | Method | AUC | AP | F1 (tuned) | F1 (label-free) |
 |---|---|---|---|---|
 | LSTM ensemble (3 seeds) | 0.982 | 0.726 | 0.789 | 0.783 |
-| LSTM, mean of 3 runs | 0.982 | 0.726 | 0.728 | 0.749 |
 | One-Class SVM | 0.983 | 0.733 | 0.760 | 0.799 |
-| Dense autoencoder | 0.982 | 0.804 | 0.693 | 0.714 |
-| GRU autoencoder | 0.977 | 0.663 | 0.758 | 0.762 |
-| LSTM + Isolation Forest (hybrid) | 0.983 | 0.726 | 0.720 | 0.767 |
-| PCA reconstruction error | 0.976 | 0.714 | 0.694 | 0.575 |
 | Isolation Forest | 0.942 | 0.491 | 0.547 | 0.554 |
-| First version of this project | - | - | 0.16 | - |
 
-With only six abnormal test blocks the 95% bootstrap intervals are wide (for example LSTM ensemble AUC [0.954, 0.997], label-free F1 [0.456, 0.911]). Only the Isolation Forest differs significantly from the LSTM ensemble in all three metrics; the dense autoencoder is lower in label-free F1 only.
+Only six abnormal test blocks exist, so confidence intervals are wide (see `docs/MODEL.md`).
 
-### 5-fold block cross-validation (mean over folds)
+## Tech stack
 
-| Method | AUC | AP | F1 (tuned) | F1 (label-free) | Events detected | False-alarm episodes |
-|---|---|---|---|---|---|---|
-| LSTM autoencoder | 0.987 | 0.769 | 0.723 | 0.646 | 12 of 13 | 52 |
-| Isolation Forest | 0.989 | 0.758 | 0.687 | 0.683 | 11 of 13 | 65 |
-
-Event and false-alarm counts use the label-free threshold. The F1 differences are far smaller than the spread between folds.
-
-### Forward chaining (train on the past, test on a later period; mean of 2 steps)
-
-| Variant | AUC | AP | F1 (tuned) | F1 (label-free) |
-|---|---|---|---|---|
-| LSTM (min-max scaler) | 0.876 | 0.663 | 0.348 | 0.424 |
-| LSTM + robust scaler | 0.962 | 0.532 | 0.465 | 0.457 |
-| LSTM + stable sensors only | 0.907 | 0.704 | 0.229 | 0.462 |
-| LSTM + first differences | 0.491 | 0.189 | 0.006 | 0.155 |
-| LSTM (adaptive threshold) | 0.730 | 0.227 | 0.006 | 0.068 |
-| LSTM + Isolation Forest | 0.988 | 0.728 | 0.534 | 0.506 |
-| Isolation Forest | 0.990 | 0.734 | 0.613 | 0.669 |
-
-Only two forward-chaining steps contain abnormal data (about 23% and 0.6% abnormal windows, 3 and 2 events), so these numbers are indications, not proof.
-
-### Other measurements
-
-- **Event level (primary test set):** 6 of 6 fault events detected by the LSTM ensemble (label-free threshold), with 21 false-alarm episodes (Isolation Forest: 5 of 6, 87 episodes).
-- **Training data size:** using 25%, 50% or 100% of the training windows did not give a clear improvement.
-- **Speed (Colab T4, indicative):** about 19,000 windows per second and about 76 ms for a single window with the LSTM; about 52,000 windows per second for the Isolation Forest.
-
-## Limitations
-
-- Only **7 `BROKEN` readings**: genuine breakdowns cannot be evaluated separately from recovery periods; the system detects abnormal states in general.
-- **One machine, one public dataset.** Generalisation to other machines or live data is untested.
-- **Few events.** Cross-validation contains about a dozen fault events and forward chaining even fewer, so differences between methods should not be over-interpreted.
-- A label-free threshold still assumes that a period known to be healthy is available for calibration.
-- Drift is diagnosed and monitored, not solved: a deployed system needs periodic retraining or recalibration.
-- Event boundaries are cut by the block split, and a window counts as abnormal if any of its rows is abnormal.
+| Layer | Technology |
+|---|---|
+| Model | Python, TensorFlow / Keras (LSTM autoencoder), scikit-learn, pandas, NumPy |
+| Bridge | Python script, Firebase Admin SDK |
+| Database | Cloud Firestore (Firebase, Spark plan, region `asia-south1`) |
+| App | Flutter / Dart, Material 3, `firebase_core`, `cloud_firestore`, `fl_chart`, `shared_preferences` |
+| Tooling | FlutterFire CLI, `flutter_launcher_icons`, `flutter_native_splash` |
+| Font | [Inter](https://rsms.me/inter/) (SIL Open Font License) |
 
 ## Repository structure
 
 ```
-notebooks/model_development.ipynb   full experiment with outputs (run on a GPU, about 1.5 hours on a Colab T4)
-model_artifacts/                    lstm_autoencoder.keras, scaler.joblib, config.json (not committed if large)
-bridge/                             planned: script that scores data and writes to Firestore
-flutter_app/                        planned: monitoring app
-docs/                               diagrams and screenshots
-data/                               sensor.csv (not committed)
+notebooks/model_development.ipynb   full experiment with outputs (GPU, about 1.5 h on a Colab T4)
+model_artifacts/                    lstm_autoencoder.keras, scaler.joblib, config.json
+bridge/
+  bridge.py                         replays data, scores windows, writes to Firestore
+  check_model.py                    sanity check of the saved model
+  requirements.txt                  pinned Python dependencies
+data/                               sensor.csv (not committed, large)
+flutter_app/                        Flutter app (package pump_monitor, display name "Pump")
+  lib/{models,services,screens,widgets,theme}
+docs/
+  ARCHITECTURE.md                   system design, diagrams, design decisions
+  MODEL.md                          model development and evaluation
+  FIRESTORE.md                      data model, security rules, free-plan usage
+  APP.md                            app design: screens, states, theme, accessibility
+  SETUP.md                          step-by-step setup and troubleshooting
+  screenshots/                      images used in this README
+  diagrams/                         rendered diagrams (PNG) and their Mermaid sources (.mmd)
 ```
 
-## How to reproduce
+## Getting started
 
-1. Open the notebook in Google Colab, choose **Runtime -> Change runtime type -> GPU**.
-2. Put `sensor.csv` into `MyDrive/ML_Project/` (or change `DATA_PATH` in the configuration cell).
-3. **Runtime -> Run all.** All settings (window length, seeds, folds, cutoffs, variants) are in the first code cell. The saved artifacts are written to `MyDrive/ML_Project/artifacts/`.
+Full instructions, including Firebase setup and troubleshooting, are in [`docs/SETUP.md`](docs/SETUP.md). The short version (Windows PowerShell):
+
+```powershell
+# 0. Get the code
+git clone https://github.com/Haram-Arshad/ML_Predictive_Maintenance_project.git
+cd ML_Predictive_Maintenance_project
+
+# 1. Bridge: Python environment
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r bridge/requirements.txt
+#    put sensor.csv in data/ and the Firebase service account key OUTSIDE the repo:
+#    ..\secrets\serviceAccountKey.json
+
+python bridge/check_model.py                      # sanity check of the model
+python bridge/bridge.py --dry-run                 # print only, nothing is written
+
+# 2. App: connect your own Firebase project, then run on an Android phone
+cd flutter_app
+flutter pub get
+flutterfire configure --project=<your-firebase-project-id> --platforms=android
+flutter run --no-enable-impeller                  # flag only needed on devices that crash with Impeller
+
+# 3. Start the replay (second terminal, from the repository root)
+python bridge/bridge.py --rows 800 --delay 0.3
+```
+
+The alarm arrives after roughly 90 seconds with these options, then the status returns to normal.
+
+## Firestore data model
+
+| Path | Purpose |
+|---|---|
+| `pumps/pump-1` | current state: `status`, `score`, `threshold`, `dataTime`, `topSensors`, `replayRow`, `drift`, `updatedAt` |
+| `pumps/pump-1/readings` | score history, one document per scored window |
+| `alerts` | alert events: `startedAt`, `endedAt`, `peakScore`, `topSensors`, `acknowledged`, `interrupted` |
+
+`dataTime`, `startedAt` and `endedAt` are the replayed 2018 sensor times; `updatedAt`, `writtenAt` and `createdAt` are real server times. Field list, example documents and rules: [`docs/FIRESTORE.md`](docs/FIRESTORE.md).
+
+## Design decisions
+
+- **Evaluation before features.** The model section spends more effort on *measuring* than on tuning (see [`docs/MODEL.md`](docs/MODEL.md)).
+- **One listener per data source.** The app opens one stream on the pump document and shares it between screens; this keeps Firestore reads low on the free plan.
+- **Honest UI.** A "DEMO · REPLAY" label, a stale-data state and an *Interrupted* alert state make sure the app never claims more than it knows.
+- **Idempotent alerts.** Replaying the same event reuses its alert instead of creating a duplicate.
+- **Simple state handling.** `StreamBuilder` and small stateful widgets, no state-management package.
+
+More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/APP.md`](docs/APP.md).
+
+## Testing and verification
+
+- `bridge/check_model.py` loads the artifacts and scores one normal and one abnormal window.
+- `bridge/bridge.py --dry-run` prints what would be written, without touching Firestore.
+- The app was tested manually on an Android phone (Vivo V2212) in light and dark themes, including the stale-data, alarm and interrupted-alert cases.
+- Automated unit and widget tests are not written yet (see the roadmap).
+
+## Limitations
+
+- **Simulation on historical data**, not a live deployment; one machine and one public dataset.
+- Only **7 `BROKEN` readings** and about a dozen fault events: the system detects abnormal states in general and differences between methods should not be over-interpreted.
+- **Drift is monitored, not solved**; a deployed system needs periodic retraining or recalibration.
+- The **development Firestore rules allow public reads**. They must be locked down with authentication before the app is shared (see [`docs/FIRESTORE.md`](docs/FIRESTORE.md)).
+- Firestore **Spark plan** limits apply (about 50,000 reads and 20,000 writes per day).
+- The stale-data check uses the phone's clock, so the phone should use automatic date and time.
+- The bridge runs on a laptop; there is no cloud scheduler. Tested on Android only.
 
 ## Roadmap
 
-A Flutter + Firebase application is planned around the saved model:
+- [ ] Firebase Authentication and production security rules
+- [ ] Unit tests for the data models and widget tests for the main screens; continuous integration
+- [ ] Push notifications on alarm (Firebase Cloud Messaging; needs the Blaze plan for Cloud Functions)
+- [ ] Rule-based "Ask Pump" assistant that answers from the live data
+- [ ] Several pumps (the data model already uses one document per pump)
+- [ ] Retraining / recalibration workflow for drift; try the Isolation Forest or the hybrid as the deployed model
+- [ ] iOS build
 
-```
-Python bridge (scores windows with the model) -> Firestore -> Flutter dashboard
-```
+## Security notes
 
-- live status and reconstruction error versus threshold,
-- alert history with the most unusual sensors per alert,
-- a **drift monitor** based on the reference statistics stored in `config.json` (per-sensor mean and standard deviation of normal data), because the evaluation showed that sensor drift is the main risk for this model.
+- The Firebase **service account key must never be committed.** It is read from `../secrets/serviceAccountKey.json`, outside the repository.
+- `google-services.json` and `firebase_options.dart` contain Firebase *client* identifiers, not secrets; access is controlled by the Firestore rules, which is why the rules matter.
+- Make sure `.gitignore` covers `.venv/`, `secrets/`, `data/sensor.csv`, `flutter_app/android/local.properties` and build folders.
 
-The model is kept replaceable: the evaluation suggests that an Isolation Forest or an LSTM + Isolation Forest hybrid may be more robust to drift than the LSTM alone, while the LSTM provides the per-sensor explanation.
+## License
+
+Released under the [MIT License](LICENSE).
+
+## Author
+
+**Haram Arshad**
+
+- GitHub: [github.com/Haram-Arshad](https://github.com/Haram-Arshad)
+- Repository: [https://github.com/Haram-Arshad/ML_Predictive_Maintenance_project](https://github.com/Haram-Arshad/ML_Predictive_Maintenance_project)
+- LinkedIn: [linkedin.com/in/haramarshad](https://www.linkedin.com/in/haramarshad)
+- Email: [haramarshad484@gmail.com](mailto:haramarshad484@gmail.com)
+
+Personal portfolio project, built end to end by the author (model, bridge, database and app).

@@ -1,0 +1,11 @@
+flowchart TB
+    subgraph L["Laptop (Python)"]
+        CSV[("sensor.csv<br/>220,320 readings<br/>51 sensors")]
+        ART[("model_artifacts<br/>model + scaler + config")]
+        BR["bridge.py<br/>window → LSTM autoencoder<br/>→ score, status, drift, alerts"]
+        CSV --> BR
+        ART --> BR
+    end
+    BR -->|"Firebase Admin SDK<br/>(service account key)"| FS[("Cloud Firestore<br/>pumps · readings · alerts")]
+    FS -->|"real-time snapshot streams"| APP["Flutter app 'Pump'<br/>(Android)"]
+    APP -.->|"acknowledge alert"| FS
