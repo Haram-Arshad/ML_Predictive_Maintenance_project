@@ -55,3 +55,17 @@ desktop.ini
 **/android/key.properties
 *.jks
 *.keystore
+
+.venv/
+__pycache__/
+secrets/
+serviceAccountKey*.json
+data/sensor.csv
+flutter_app/build/
+flutter_app/.dart_tool/
+flutter_app/android/local.properties
+flutter_app/android/key.properties
+*.keystore
+flutter_app/lib/firebase_options.dart
+flutter_app/android/app/google-services.json
+flutter_app/firebase.json
