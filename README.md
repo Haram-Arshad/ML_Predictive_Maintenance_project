@@ -37,9 +37,25 @@ flowchart LR
 
 ## Screenshots
 
+<details open>
+<summary><b>☀️ Light theme</b></summary>
+
 | Live · normal | Live · alarm | Insights · Score | Insights · Drift | Alerts |
 |:--:|:--:|:--:|:--:|:--:|
 | <img src="docs/screenshots/live-normal.jpeg" width="170" alt="Live screen, normal state"> | <img src="docs/screenshots/live-alarm.jpeg" width="170" alt="Live screen, alarm state"> | <img src="docs/screenshots/insights-score.jpeg" width="170" alt="Insights, score chart"> | <img src="docs/screenshots/insights-drift.jpeg" width="170" alt="Insights, drift view"> | <img src="docs/screenshots/alerts.jpeg" width="170" alt="Alerts screen"> |
+
+</details>
+
+<details>
+<summary><b>🌙 Dark theme</b> (click to open)</summary>
+
+| Live · normal | Live · no live data | Insights · Score | Insights · Drift | System |
+|:--:|:--:|:--:|:--:|:--:|
+| <img src="docs/screenshots/live-normal-dark.jpeg" width="170" alt="Live screen, normal state, dark theme"> | <img src="docs/screenshots/live-stale-dark.jpeg" width="170" alt="Live screen with stale data, dark theme"> | <img src="docs/screenshots/insights-score-dark.jpeg" width="170" alt="Insights, score chart, dark theme"> | <img src="docs/screenshots/insights-drift-dark.jpeg" width="170" alt="Insights, drift view, dark theme"> | <img src="docs/screenshots/system-dark.jpeg" width="170" alt="System screen, dark theme"> |
+
+</details>
+
+Browse every screenshot: [docs/screenshots](docs/screenshots) · **Full documentation (PDF):** [Pump_Anomaly_Monitor_Documentation.pdf](docs/Pump_Anomaly_Monitor_Documentation.pdf)
 
 **Demo video:** coming soon
 
