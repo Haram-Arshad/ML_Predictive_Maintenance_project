@@ -69,3 +69,4 @@ flutter_app/android/key.properties
 flutter_app/lib/firebase_options.dart
 flutter_app/android/app/google-services.json
 flutter_app/firebase.json
+*.apk

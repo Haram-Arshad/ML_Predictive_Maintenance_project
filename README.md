@@ -55,7 +55,9 @@ flowchart LR
 
 </details>
 
-Browse every screenshot: [docs/screenshots](docs/screenshots) · **Full documentation (PDF):** [Pump_Anomaly_Monitor_Documentation.pdf](docs/Pump_Anomaly_Monitor_Documentation.pdf)
+**[📸 Open the full gallery: every screen and state, light and dark →](docs/gallery/README.md)** · **[📄 Full documentation (PDF)](docs/Pump_Anomaly_Monitor_Documentation.pdf)**
+
+[![Download APK](https://img.shields.io/badge/Download-APK-3DDC84?logo=android&logoColor=white)](https://github.com/Haram-Arshad/ML_Predictive_Maintenance_project/releases/latest)
 
 **Demo video:** coming soon
 
